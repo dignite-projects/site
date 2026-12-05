@@ -38,7 +38,22 @@ public class MyHostModule : AbpModule
 }
 ````
 
-In the same process Site is a trusted caller of Blob Management's services: no OAuth client is registered and nothing is granted to one. Call `builder.ConfigureBlobManagement()` in the host's migrations `DbContext` and add a migration: it creates `BlobFileDescriptors` and `BlobDirectoryDescriptors`. Then declare the three containers as Blob Management containers, each with its preset, and choose where their bytes are stored, with any [BLOB storage provider](https://abp.io/docs/latest/framework/infrastructure/blob-storing#blob-storage-providers):
+In the same process Site is a trusted caller of Blob Management's services: no OAuth client is registered and nothing is granted to one. Call `builder.ConfigureBlobManagement()` in the host's migrations `DbContext` and add a migration: it creates `BlobFileDescriptors` and `BlobDirectoryDescriptors`.
+
+Blob Management reads and writes them with a `DbContext` of its own, on the `BlobManagement` connection string, falling back to `Default`. A host whose `DbContext` holds Site's tables on a connection string of another name, or that wants Blob Management's rows in the same `DbContext` as Site's, replaces `IBlobManagementDbContext` with it, as it replaces `ISiteDbContext`:
+
+````csharp
+[ReplaceDbContext(typeof(ISiteDbContext), typeof(IBlobManagementDbContext))]
+public class MyProjectDbContext : AbpDbContext<MyProjectDbContext>, ISiteDbContext, IBlobManagementDbContext
+{
+    public DbSet<Dignite.Abp.BlobManagement.FileDescriptor> FileDescriptors { get; set; }
+    public DbSet<Dignite.Abp.BlobManagement.DirectoryDescriptor> DirectoryDescriptors { get; set; }
+
+    // ... Site's sets, see Getting Started
+}
+````
+
+Then declare the three containers as Blob Management containers, each with its preset, and choose where their bytes are stored, with any [BLOB storage provider](https://abp.io/docs/latest/framework/infrastructure/blob-storing#blob-storage-providers):
 
 ````csharp
 Configure<AbpBlobStoringOptions>(options =>
@@ -233,7 +248,7 @@ Before 3.0, Site kept its own file library, in the tables `SiteFileDescriptors` 
    }
    ````
 
-   Then add a database migration. It creates Blob Management's tables and leaves the two 2.x tables as they are.
+   A `DbContext` that replaces `IBlobManagementDbContext` too ([above](#installing-blob-management-in-the-host)) names the three interfaces in the attribute. Then add a database migration. It creates Blob Management's tables and leaves the two 2.x tables as they are.
 3. Run the migration. ABP's data seeding runs it: seeding the host migrates every file in the host's database, the tenants' included, and seeding a tenant with a database of its own migrates that tenant's. A host that seeds its data another way calls `SiteBlobManagementMigrator.MigrateAsync()` with no current tenant. The first run is a **dry run**: it writes nothing and logs, for each tenant, what it would do and the files it could not migrate. Read it, set `SiteBlobManagementMigration:DryRun` to `false`, and run it again.
 4. Remove the package, the module, `ISiteLegacyFileLibraryDbContext` and `ConfigureSiteLegacyFileLibrary()`, and add a database migration: it drops `SiteFileDescriptors` and `SiteDirectoryDescriptors`.
 
