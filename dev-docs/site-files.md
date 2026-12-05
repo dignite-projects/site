@@ -29,9 +29,13 @@ How Site arrived at reading from Blob Management directly is [site-files-direct-
 
 Site's packages reference Blob Management's contracts only: `Dignite.Abp.BlobManagement.Application.Contracts`
 (Admin.Application) and `Dignite.Abp.BlobManagement.Domain.Shared` (Domain.Shared, for `BlobManagementPublicUrl`).
-Site keeps no file table of its own: the host's migration `Site_RemoveLegacyFileLibrary` dropped `SiteFileDescriptors` and
-`SiteDirectoryDescriptors`, and the migrator that moved their rows into Blob Management
-(`Dignite.Site.BlobManagement.Migration`) went with them; it is in the history before that commit.
+Site keeps no file table of its own: the dev host's migration `Site_RemoveLegacyFileLibrary` dropped `SiteFileDescriptors`
+and `SiteDirectoryDescriptors`. A host upgrading from 2.x moves their files with `Dignite.Site.BlobManagement.Migration`,
+which maps the two tables itself (`ConfigureSiteLegacyFileLibrary()`, the 2.x schema column for column) so that the host's
+migration for 3.0 keeps them until the files are in Blob Management, and needs Blob Management in the same process. It
+was removed once (2dc7d7b), because it cannot serve a Blob Management run as a service of its own; it came back for 3.0
+because Dignite.Cloud upgrades a 2.x site with files, and such a host can run Blob Management in-process for the upgrade.
+It migrates every tenant of the host's database from a host-level run, since Dignite.Cloud seeds only the host.
 
 ## The upload
 

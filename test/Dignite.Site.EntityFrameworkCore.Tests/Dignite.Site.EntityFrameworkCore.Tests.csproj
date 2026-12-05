@@ -16,6 +16,8 @@
          scenario as the app services they call - no HTTP, no MCP transport. -->
     <ProjectReference Include="..\..\src\Dignite.Site.Mcp\Dignite.Site.Mcp.csproj" />
     <ProjectReference Include="..\Dignite.Site.Application.Tests\Dignite.Site.Application.Tests.csproj" />
+    <!-- The migration of Site 2.x's files to Blob Management, tested against the 2.x tables on the same database. -->
+    <ProjectReference Include="..\..\src\Dignite.Site.BlobManagement.Migration\Dignite.Site.BlobManagement.Migration.csproj" />
     <PackageReference Include="Volo.Abp.EntityFrameworkCore.Sqlite" Version="10.7.0"/>
     <!-- Not a database: SiteThemeIndexes_Tests generates the DDL SQL Server gets from the model, without a server,
          to check the unique indexes the host shares with tenants (SQLite treats NULLs as distinct and cannot show it). -->

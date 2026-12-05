@@ -209,6 +209,36 @@ The value a field stores is the same either way. A file picked from the window i
 
 Site's [MCP tools](mcp/tools.md#files) let an AI client keep files: `site_list_file_containers`, `site_create_upload_url`, `site_confirm_file`, `site_list_files`, `site_get_file` and `site_delete_file`. The bytes of an upload go from the machine the file is on to Blob Management with the command the link comes with, and never through the client. Site's instructions tell the client which containers its fields use and what to store: a file field takes the file objects the tools return, an SEO image and a template the file's `url`. The tools are authorized by the same rules as the administration API ([Permissions](#permissions)); `SiteMcpOptions.BaseUrl` sets the address a link starts with when a gateway in front does not forward the original host.
 
+## Migrating the Files of an Earlier Version
+
+Before 3.0, Site kept its own file library, in the tables `SiteFileDescriptors` and `SiteDirectoryDescriptors`. `Dignite.Site.BlobManagement.Migration` moves its files into Blob Management while a host upgrades from 2.x, so that the addresses stored with contents, settings and templates keep working. It needs Blob Management in the host's own process; a host that will run Blob Management as a service of its own installs it in the host for the upgrade and moves it afterwards.
+
+1. Install Blob Management as [above](#installing-blob-management-in-the-host), with the same container names and the same storage provider and settings as before: the stored bytes are then where Blob Management looks for them.
+2. Reference `Dignite.Site.BlobManagement.Migration`, depend on `SiteBlobManagementMigrationModule`, and keep the 2.x tables in the model of the `DbContext` that holds Site's tables. When that `DbContext` replaces `ISiteDbContext`, it replaces `ISiteLegacyFileLibraryDbContext` as well:
+
+   ````csharp
+   [ReplaceDbContext(typeof(ISiteDbContext), typeof(ISiteLegacyFileLibraryDbContext))]
+   public class MyDbContext : AbpDbContext<MyDbContext>, ISiteDbContext, ISiteLegacyFileLibraryDbContext
+   {
+       public DbSet<LegacySiteFile> LegacySiteFiles { get; set; }
+       public DbSet<LegacySiteDirectory> LegacySiteDirectories { get; set; }
+
+       protected override void OnModelCreating(ModelBuilder builder)
+       {
+           base.OnModelCreating(builder);
+           builder.ConfigureSite();
+           builder.ConfigureBlobManagement();
+           builder.ConfigureSiteLegacyFileLibrary();
+       }
+   }
+   ````
+
+   Then add a database migration. It creates Blob Management's tables and leaves the two 2.x tables as they are.
+3. Run the migration. ABP's data seeding runs it: seeding the host migrates every file in the host's database, the tenants' included, and seeding a tenant with a database of its own migrates that tenant's. A host that seeds its data another way calls `SiteBlobManagementMigrator.MigrateAsync()` with no current tenant. The first run is a **dry run**: it writes nothing and logs, for each tenant, what it would do and the files it could not migrate. Read it, set `SiteBlobManagementMigration:DryRun` to `false`, and run it again.
+4. Remove the package, the module, `ISiteLegacyFileLibraryDbContext` and `ConfigureSiteLegacyFileLibrary()`, and add a database migration: it drops `SiteFileDescriptors` and `SiteDirectoryDescriptors`.
+
+Each live file becomes a Blob Management file with the same id, name, creator and creation time, in the same container and tenant, marked public. It keeps its blob name, so its address keeps working: Site answers the addresses of 2.x, `/api/site-public/files/{container}/{blob}`, with a redirect to the same blob in Blob Management ([Addresses](#addresses)). A file the 2.x library had stored as a copy of another file's bytes gets those bytes under its own name, because Blob Management shares no bytes between files. In a container that sets `AllowDirectories`, each file is filed in its 2.x directory again, by the directories' names; editors' trees of the same names become one. In a container without directories the path stays on the file, in its `Site:DirectoryPath` extra property. A file whose bytes are missing from storage is reported and left out. The migration can run again: it skips the files Blob Management has already.
+
 ## See Also
 
 * [Field Types](field-types.md)

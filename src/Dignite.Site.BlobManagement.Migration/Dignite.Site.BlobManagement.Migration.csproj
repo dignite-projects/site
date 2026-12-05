@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="..\..\common.props" />
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Dignite.Site.BlobManagementMigration</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Volo.Abp.EntityFrameworkCore" Version="10.7.0" />
+    <ProjectReference Include="..\Dignite.Site.Domain\Dignite.Site.Domain.csproj" />
+    <!-- Blob Management's file descriptors and directory import it writes, in the same process: the migration is for a
+         host that installs Blob Management in-process, at least for the upgrade. Site's other packages reference only
+         its contracts. -->
+    <PackageReference Include="Dignite.Abp.BlobManagement.Domain" Version="$(DigniteAbpModulesVersion)" />
+  </ItemGroup>
+
+</Project>

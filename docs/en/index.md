@@ -39,6 +39,7 @@ Site is the AI-native successor of [Dignite.Cms](https://github.com/dignite-proj
 | `Dignite.Site.Domain` | Pages, content types, fields, contents, routing, and the builders of the head metadata, sitemap and feeds. |
 | `Dignite.Site.EntityFrameworkCore` | The database provider: the Entity Framework Core repositories, and `ConfigureSite()` for your `DbContext`. |
 | `Dignite.Site.MongoDB` | Site's MongoDB module, which keeps no entity yet: pages, content types, fields and contents have no MongoDB implementation, so Site needs an Entity Framework Core database. |
+| `Dignite.Site.BlobManagement.Migration` | Moves the files Site kept before 3.0 into Blob Management, added to a host for the upgrade; see [Files](files.md#migrating-the-files-of-an-earlier-version). |
 | `Dignite.FlexFields.Site` | Site's own field types: content reference, file and SEO. |
 | `Dignite.Site.Common.*` | The contracts and services that the administration and public sides share. |
 | `Dignite.Site.Admin.*` | The administration API (`/api/site-admin/`): pages, content types, fields, contents and files. Protected by the `SiteAdmin.*` permissions and the `Site.Enable` feature. |
@@ -62,6 +63,7 @@ Dignite Site follows [Semantic Versioning](https://semver.org) with its own numb
 
 | Dignite Site | ABP Framework | Dignite ABP Modules | Angular |
 |---|---|---|---|
+| 3.x | 10.7+ | 10.7.8+ | 22.x |
 | 2.x | 10.7+ | 10.7+ | 22.x |
 | 1.x | 10.7+ | 10.7+ | 22.x |
 
