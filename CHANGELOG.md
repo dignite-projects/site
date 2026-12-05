@@ -149,16 +149,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   behaves as before, but code built against an earlier version needs a rebuild; in `@dignite/ng.site`,
   `SiteThemeAdminService.check` takes a `SiteThemeCheckInput`. See
   [Trial Render](docs/en/rendering/scriban-templates.md#trial-render).
-- **Dignite ABP Modules 10.7.7-preview.7.** Blob Management's BLOB and file APIs are ABP integration services at
-  `integration-api/blob-management/`, hidden unless the host exposes them - which a host that installs Blob Management in
-  its own process, as Site's does, has no reason to do. A file it deletes is soft-deleted and keeps its bytes, for a
-  business system that restores the record referring to it; Site has no restore, so deleting a file in Site - the
-  administration API, the MCP tool and the cleanup of an upload no saved form holds - still deletes it for good, bytes
-  included. The host has a new migration, `BlobManagement_AlignedWithPreview6`: it deletes the files already marked
-  deleted, whose bytes were deleted with them, then drops `BlobDirectoryDescriptors.NameKey` and its index, makes
-  `BlobFileDescriptors.Hash` optional and replaces the file indexes; 10.7.7-preview.7 changes no table. A host that ran an
-  earlier pre-release adds the same migration, with that `DELETE` first. Blob Management run as a service of its own sets `ExposeIntegrationServices`; see
-  [Blob Management as a Service of Its Own](docs/en/files.md#blob-management-as-a-service-of-its-own).
+- **Dignite ABP Modules 10.7.8**, the first release with Blob Management on NuGet.org, and `@dignite/ng.blob-management`
+  on npmjs. Blob Management's BLOB and file APIs are ABP integration services at `integration-api/blob-management/`,
+  hidden unless the host exposes them - which a host that installs Blob Management in its own process, as Site's does,
+  has no reason to do; Blob Management run as a service of its own sets `ExposeIntegrationServices` (see
+  [Blob Management as a Service of Its Own](docs/en/files.md#blob-management-as-a-service-of-its-own)). Blob Management
+  soft-deletes a file and keeps its bytes, for a business system that restores the record referring to it; Site has no
+  restore, so deleting a file in Site - the administration API, the MCP tool and the cleanup of an upload no saved form
+  holds - deletes it for good, bytes included.
 - **A site closed to indexing says `noindex`, and lets Google and Bing in to read it.** With `Site.Robots.AllowIndexing`
   off, every page's head metadata is `noindex` (the robots tag, `robots_content`, and `RobotsContent` of
   `/api/site-public/head-metadata`), and the pages, the sitemap, the feeds and `llms.txt` are sent with
@@ -202,10 +200,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and settings as Site's containers had, so the stored bytes are where Blob Management looks for them; add a migration
   for `BlobFileDescriptors` and `BlobDirectoryDescriptors`. See
   [Installing Blob Management in the Host](docs/en/files.md#installing-blob-management-in-the-host).
-- **Site does not migrate the files of its old file library.** There is no migrator and no read of the old tables: the
-  host's migration `Site_RemoveLegacyFileLibrary` drops `SiteFileDescriptors` and `SiteDirectoryDescriptors`, and an
-  address that only the old library knew is not found. Files a site still needs have to be in Blob Management before the
-  host runs that migration.
+- **Move the files of Site's old file library with `Dignite.Site.BlobManagement.Migration`**, before the tables
+  `SiteFileDescriptors` and `SiteDirectoryDescriptors` are dropped: an address only the old library knew is not found
+  afterwards. Depend on `SiteBlobManagementMigrationModule` and keep the two tables in the host's model
+  (`ConfigureSiteLegacyFileLibrary()`, and `ISiteLegacyFileLibraryDbContext` on a `DbContext` that replaces
+  `ISiteDbContext`) in the migration that adds Blob Management's tables; seed the data, in a dry run first; then remove
+  them, and the next migration drops the two tables. See
+  [Migrating the Files of an Earlier Version](docs/en/files.md#migrating-the-files-of-an-earlier-version).
 - **Permissions stay Site's.** Uploading to `images` and `attachments` needs `SiteAdmin.Contents.Create` or `.Update`
   (`images` also `SiteAdmin.Seo.Update`), and to `theme-assets` `SiteAdmin.Themes.Edit`; the roles that edit contents and
   the theme hold them already. Nothing of Blob Management's own is granted: in the same process Site is a trusted caller.
@@ -227,8 +228,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Blob Management may run as a service of its own**: the host swaps its three modules for
   `BlobManagementHttpApiClientModule` and configures Site as an OAuth client that Blob Management grants
   `BlobManagement.Container.Files` on the three containers. The Angular admin UI points `apis.BlobManagement` at it and
-  asks for its scope in `oAuthConfig.scope`. Site reads the containers' limits as that client, which Blob Management
-  answers from 10.7.7-preview.3; Site depends on 10.7.7-preview.7. See
+  asks for its scope in `oAuthConfig.scope`. Site reads the containers' limits as that client. See
   [Blob Management as a Service of Its Own](docs/en/files.md#blob-management-as-a-service-of-its-own).
 - **A host that configured `SiteImageRenderingOptions`** removes it: Site renders no pictures.
 - **A host or tenant that set `Site.EnableLlmsTxt`** removes the value: Site no longer reads it, and a stored value is

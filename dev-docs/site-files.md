@@ -24,14 +24,18 @@ How Site arrived at reading from Blob Management directly is [site-files-direct-
 | Who may upload where | `SiteFileAuthorization` (Admin.Application): the container to permissions table. |
 | The admin API | `IFileAdminAppService` / `FileAdminAppService` (Admin.Application.Contracts, Admin.Application) over `IBlobManagementFileService` and `IBlobManagementContainerAppService`; `FileAdminController` (Admin.HttpApi); the C# client proxy and its manifest entry in `site-admin-generate-proxy.json`. |
 | Admin UI | `@dignite/ng.site`: `SiteFileInputComponent`, `SiteFileUploadService`, `SiteUploadCleanup`, `SiteCKEditorUploadProvider`, the file field's control and the SEO image inputs; `SiteFilePickerModalComponent` and `SiteDirectoryTreeComponent` for the `Library` input mode, over `SiteBlobContainerService` and `SiteBlobDirectoryService` (Blob Management's container and directory endpoints, written by hand). The proxy `FileAdminService` is written by hand in the style of the generated ones. |
-| Management page | The dev host (`angular/`) installs `@dignite/ng.blob-management` - usage, containers, directories and files, read only - under Administration > Blob Management (`provideBlobManagementConfig()`, the `blob-management` route). The package is published with abp-modules' pre-releases only, to GitHub Packages as `@dignite-projects/ng.blob-management`, so `angular/package.json` depends on it under that name and the two imports use it too: an `npm:` alias under `@dignite` would download with no credential in Yarn Classic, which picks a tarball's credential by the name it installs the package under. Go back to `@dignite/ng.blob-management` from npmjs with Blob Management's first stable release. Installing it takes a `read:packages` token for `//npm.pkg.github.com/` in the user-level `.npmrc`. Seeing it takes `BlobManagement.Containers`, which the data seed grants the admin role. |
+| Management page | The dev host (`angular/`) installs `@dignite/ng.blob-management` - usage, containers, directories and files, read only - under Administration > Blob Management (`provideBlobManagementConfig()`, the `blob-management` route). It comes from npmjs, from abp-modules 10.7.8 on. Seeing it takes `BlobManagement.Containers`, which the data seed grants the admin role. |
 | MCP | `FileTools` (Mcp) over `IFileAdminAppService`; `SiteMcpConsts.FileInstructions` tells a client how Site's fields use them. |
 
 Site's packages reference Blob Management's contracts only: `Dignite.Abp.BlobManagement.Application.Contracts`
 (Admin.Application) and `Dignite.Abp.BlobManagement.Domain.Shared` (Domain.Shared, for `BlobManagementPublicUrl`).
-Site keeps no file table of its own: the host's migration `Site_RemoveLegacyFileLibrary` dropped `SiteFileDescriptors` and
-`SiteDirectoryDescriptors`, and the migrator that moved their rows into Blob Management
-(`Dignite.Site.BlobManagement.Migration`) went with them; it is in the history before that commit.
+Site keeps no file table of its own: the dev host's migration `Site_RemoveLegacyFileLibrary` dropped `SiteFileDescriptors`
+and `SiteDirectoryDescriptors`. A host upgrading from 2.x moves their files with `Dignite.Site.BlobManagement.Migration`,
+which maps the two tables itself (`ConfigureSiteLegacyFileLibrary()`, the 2.x schema column for column) so that the host's
+migration for 3.0 keeps them until the files are in Blob Management, and needs Blob Management in the same process. It
+was removed once (2dc7d7b), because it cannot serve a Blob Management run as a service of its own; it came back for 3.0
+because Dignite.Cloud upgrades a 2.x site with files, and such a host can run Blob Management in-process for the upgrade.
+It migrates every tenant of the host's database from a host-level run, since Dignite.Cloud seeds only the host.
 
 ## The upload
 
@@ -91,7 +95,7 @@ nothing in Site changes. Not tried end to end yet. What reading the code turned 
   limits from, and keeping a copy of the presets in Site's host would drift from Blob Management's. Appwrite's server SDK
   reads a bucket's `maximumFileSize` and `allowedFileExtensions` with an API key (`getBucket`), and Supabase's `getBucket`
   returns `file_size_limit` and `allowed_mime_types`. So the fix was Blob Management's: one container's limits for any
-  authenticated caller, a client's `access` being none (abp-modules#418, in 10.7.7-preview.3; Site depends on 10.7.7-preview.7).
+  authenticated caller, a client's `access` being none (abp-modules#418, in 10.7.7-preview.3; Site depends on 10.7.8).
 - Since 10.7.7-preview.4 the BLOB and file APIs a back end calls are ABP integration services
   (`IBlobManagementBlobIntegrationService`, `IBlobManagementFileIntegrationService`, at `integration-api/blob-management/`),
   hidden unless the service sets `ExposeIntegrationServices`; `IBlobManagementFileService` and `IBlobManagementBlobService`

@@ -1,6 +1,8 @@
 ﻿using Dignite.Abp.BlobManagement;
 using Dignite.Abp.BlobManagement.EntityFrameworkCore;
 using Dignite.Abp.BlobManagement.Presets;
+using Dignite.Site.BlobManagementMigration;
+using Dignite.Site.BlobManagementMigration.EntityFrameworkCore;
 using Dignite.Site.Files;
 using Dignite.Site.Mcp;
 using Microsoft.Data.Sqlite;
@@ -35,7 +37,10 @@ namespace Dignite.Site.EntityFrameworkCore;
     typeof(AbpBlobStoringFileSystemModule),
     // Blob Management, where Site's files are kept, installed in this process as the dev Host installs it.
     typeof(BlobManagementApplicationModule),
-    typeof(BlobManagementEntityFrameworkCoreModule)
+    typeof(BlobManagementEntityFrameworkCoreModule),
+    // The migration of Site 2.x's files, with the 2.x tables created below. Dry run by default: the seeding at start
+    // finds no 2.x file and writes nothing.
+    typeof(SiteBlobManagementMigrationModule)
 )]
 public class SiteEntityFrameworkCoreTestModule : AbpModule
 {
@@ -65,9 +70,9 @@ public class SiteEntityFrameworkCoreTestModule : AbpModule
     }
 
     /// <summary>
-    /// Site's containers as the dev Host declares them: Blob Management containers with its presets (the Host does it in
-    /// the BlobManagement section of appsettings.json), on the same provider kind (GitHub issue #41), pointed at a temp
-    /// directory instead of App_Data so tests never touch a real deployment's files.
+    /// Site's containers as the dev Host declares them: Blob Management containers with its presets, directories allowed
+    /// in all but theme-assets, on the same provider kind (GitHub issue #41), pointed at a temp directory instead of
+    /// App_Data so tests never touch a real deployment's files.
     /// </summary>
     private void ConfigureBlobStoring()
     {
@@ -80,7 +85,8 @@ public class SiteEntityFrameworkCoreTestModule : AbpModule
                 options.Containers.Configure(containerName, container =>
                 {
                     container.UseFileSystem(fileSystem => fileSystem.BasePath = basePath);
-                    container.UseBlobManagementContainer();
+                    container.UseBlobManagementContainer(managed =>
+                        managed.AllowDirectories = containerName != SiteFileContainerNames.ThemeAssets);
                 });
             }
 
@@ -126,6 +132,12 @@ public class SiteEntityFrameworkCoreTestModule : AbpModule
         // Blob Management's own context, on the same connection: BlobFileDescriptors and BlobDirectoryDescriptors.
         new BlobManagementDbContext(
             new DbContextOptionsBuilder<BlobManagementDbContext>().UseSqlite(connection).Options
+        ).GetService<IRelationalDatabaseCreator>().CreateTables();
+
+        // Site 2.x's file library, which the migration to Blob Management reads: SiteFileDescriptors and
+        // SiteDirectoryDescriptors.
+        new SiteLegacyFileLibraryDbContext(
+            new DbContextOptionsBuilder<SiteLegacyFileLibraryDbContext>().UseSqlite(connection).Options
         ).GetService<IRelationalDatabaseCreator>().CreateTables();
 
         return connection;
