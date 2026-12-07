@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.1] - 2026-12-07
+
+### Fixed
+
+- **`robots.txt` no longer keeps a site out of Gemini's answers by default.** `Google-Extended` decides both whether
+  Google trains its foundation models on a site and whether Google's generative AI products outside Search, such as
+  Gemini, ground their answers in it ([Google-Extended](https://developers.google.com/crawling/docs/google-extended)),
+  and Google has no token for training alone. It was under `Site.Robots.AllowAiTraining`, off by default, against the
+  defaults' own policy of being cited in AI answers; it now follows `Site.Robots.AllowAiSearch`, on by default.
+  `GPTBot`, `ClaudeBot` and `CCBot` stay under the training switch. Google Search, AI Overviews included, is not
+  affected either way. See [robots.txt and llms.txt](docs/en/seo/robots-and-llms-txt.md).
+
 ## [3.0.0] - 2026-12-05
 
 ### Added
@@ -2464,7 +2476,8 @@ downstream services can consume them via `PackageReference` instead of a cross-r
 - NuGet packaging infrastructure: versioned `common.props`, a release GitHub Actions workflow, and
   this changelog.
 
-[Unreleased]: https://github.com/dignite-projects/site/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/dignite-projects/site/compare/v3.0.1...HEAD
+[3.0.1]: https://github.com/dignite-projects/site/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/dignite-projects/site/compare/v2.3.0...v3.0.0
 [2.3.0]: https://github.com/dignite-projects/site/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/dignite-projects/site/compare/v2.1.0...v2.2.0
