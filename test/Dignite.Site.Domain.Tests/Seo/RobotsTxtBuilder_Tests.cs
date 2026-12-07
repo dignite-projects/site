@@ -44,6 +44,22 @@ public class RobotsTxtBuilder_Tests : SiteDomainTestBase<SiteDomainTestModule>
         }
     }
 
+    /// <summary>
+    /// <c>Google-Extended</c> decides grounding in Gemini as well as training, so blocking it by default would cost
+    /// every site its citations there: it follows the search switch, not the training one.
+    /// </summary>
+    [Fact]
+    public async Task Google_Extended_Should_Follow_The_Search_Switch()
+    {
+        AiCrawlers.Search.ShouldContain("Google-Extended");
+        AiCrawlers.Training.ShouldNotContain("Google-Extended");
+
+        GroupOf(await _builder.BuildAsync(), "Google-Extended").ShouldBe("Allow: /");
+
+        _settings.Set(SiteSettings.Robots.AllowAiSearch, "false");
+        GroupOf(await _builder.BuildAsync(), "Google-Extended").ShouldBe("Disallow: /");
+    }
+
     [Theory]
     [InlineData(true, "Allow: /")]
     [InlineData(false, "Disallow: /")]

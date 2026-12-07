@@ -67,9 +67,8 @@ public class RobotsTxtBuilder : DomainService
         builder.AppendLine("# AI training crawlers");
         foreach (var userAgent in AiCrawlers.Training)
         {
-            // Each token gets its own group. Google-Extended in particular is a Gemini/Vertex training
-            // opt-out token rather than a crawler, so it has to be denied without Googlebot ever seeing a
-            // rule - folding these into the "*" group would do exactly the opposite.
+            // Each token gets its own group - folding these into the "*" group would put Googlebot and
+            // every other search engine under the AI switches too.
             AppendGroup(builder, userAgent, allowIndexing && allowAiTraining);
         }
 

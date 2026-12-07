@@ -8,8 +8,15 @@ namespace Dignite.Site.Seo;
 /// Split into two classes because site owners routinely want opposite answers for them: "do not train on
 /// my writing" and "do cite me in AI answers" are a coherent pair, and a single on/off switch cannot
 /// express it. Each token gets its own <c>User-agent</c> group so the two decisions stay independent -
-/// and so <c>Google-Extended</c>, which is a Gemini/Vertex training opt-out token rather than a crawler,
-/// can be denied without touching Googlebot. Do not merge these into the <c>*</c> group.
+/// and so <c>Google-Extended</c>, a product token rather than a crawler, is answered without touching
+/// Googlebot. Do not merge these into the <c>*</c> group.
+/// </para>
+/// <para>
+/// <b>A token that also decides citation belongs to <see cref="Search"/>.</b> <c>Google-Extended</c> controls
+/// both training of Google's foundation models and grounding in Google's generative AI products outside Search
+/// (https://developers.google.com/crawling/docs/google-extended); there is no token for training alone yet.
+/// Denying it under the training switch would cost every site its citations in Gemini by default, so it
+/// follows the search switch.
 /// </para>
 /// </summary>
 public static class AiCrawlers
@@ -18,7 +25,6 @@ public static class AiCrawlers
     public static IReadOnlyList<string> Training { get; } = new[]
     {
         "GPTBot",
-        "Google-Extended",
         "ClaudeBot",
         "CCBot"
     };
@@ -31,6 +37,7 @@ public static class AiCrawlers
     {
         "OAI-SearchBot",
         "PerplexityBot",
-        "Claude-SearchBot"
+        "Claude-SearchBot",
+        "Google-Extended"
     };
 }

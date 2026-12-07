@@ -16,8 +16,8 @@ Three [settings](../settings.md) decide what `robots.txt` allows:
 | Setting | Default | Crawlers |
 |---|---|---|
 | `Site.Robots.AllowIndexing` | `true` | Every crawler, `User-agent: *` |
-| `Site.Robots.AllowAiTraining` | `false` | Crawlers that collect training data for AI models: `GPTBot`, `Google-Extended`, `ClaudeBot`, `CCBot` |
-| `Site.Robots.AllowAiSearch` | `true` | Crawlers that answer questions in AI search: `OAI-SearchBot`, `PerplexityBot`, `Claude-SearchBot` |
+| `Site.Robots.AllowAiTraining` | `false` | Crawlers that collect training data for AI models: `GPTBot`, `ClaudeBot`, `CCBot` |
+| `Site.Robots.AllowAiSearch` | `true` | Crawlers that answer questions in AI search: `OAI-SearchBot`, `PerplexityBot`, `Claude-SearchBot`; and `Google-Extended` |
 
 The defaults are the policy most site owners want: found by search engines and cited in AI answers, but not used to train models. With them, `robots.txt` reads:
 
@@ -27,8 +27,6 @@ Allow: /
 
 # AI training crawlers
 User-agent: GPTBot
-Disallow: /
-User-agent: Google-Extended
 Disallow: /
 User-agent: ClaudeBot
 Disallow: /
@@ -42,13 +40,15 @@ User-agent: PerplexityBot
 Allow: /
 User-agent: Claude-SearchBot
 Allow: /
+User-agent: Google-Extended
+Allow: /
 
 Sitemap: https://www.example.com/sitemap.xml
 ````
 
 Each named crawler gets a group of its own, because a crawler obeys only the most specific group that matches it. For the same reason, turning `Site.Robots.AllowIndexing` off disallows every AI crawler's group too; see [A Site Closed to Indexing](#a-site-closed-to-indexing).
 
-`Google-Extended` is not a crawler but Google's opt-out token for AI training; denying it does not affect Google Search.
+`Google-Extended` is not a crawler but a token Google reads from `robots.txt`. It decides both whether Google trains its foundation models on the site and whether Google's generative AI products outside Search, such as Gemini, ground their answers in it ([Google-Extended](https://developers.google.com/crawling/docs/google-extended)). Google has no token for training alone, so denying it would also keep the site from being cited in those answers; it therefore follows `Site.Robots.AllowAiSearch`. It does not affect Google Search, AI Overviews included, whose use of a site is set in Search Console.
 
 The `Sitemap` URL is built on the site's [primary domain](../settings.md#primary-domain). `robots.txt` asks crawlers; it does not stop a crawler that ignores it.
 
@@ -79,8 +79,6 @@ Disallow: /blobs/
 # AI training crawlers
 User-agent: GPTBot
 Disallow: /
-User-agent: Google-Extended
-Disallow: /
 User-agent: ClaudeBot
 Disallow: /
 User-agent: CCBot
@@ -92,6 +90,8 @@ Disallow: /
 User-agent: PerplexityBot
 Disallow: /
 User-agent: Claude-SearchBot
+Disallow: /
+User-agent: Google-Extended
 Disallow: /
 ````
 

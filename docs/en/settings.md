@@ -16,8 +16,8 @@ A site has no configuration entity of its own: every tenant is one site, and its
 | `Site.EnabledLanguages` | `en` | The site's languages, comma-separated, such as `en,ja,zh-Hans`. The first one is the default language, with no URL prefix; the others are served under `/{culture}/`. See [Multilingual Sites](rendering/languages.md). A client without a settings page sets it with `PUT /api/site-admin/languages` or the `site_set_languages` [MCP tool](mcp/tools.md#languages), which store it through ABP's [Setting Management](https://abp.io/docs/latest/modules/setting-management). |
 | `Site.PrimaryDomain` | Empty | The site's absolute address, such as `https://www.example.com`, optionally with a base path. See [Primary Domain](#primary-domain). |
 | `Site.Robots.AllowIndexing` | `true` | Whether search engines may index the site. |
-| `Site.Robots.AllowAiTraining` | `false` | Whether crawlers that train AI models (GPTBot, Google-Extended, ClaudeBot, CCBot) may crawl the site. |
-| `Site.Robots.AllowAiSearch` | `true` | Whether crawlers that power AI search answers (OAI-SearchBot, PerplexityBot, Claude-SearchBot) may crawl the site. |
+| `Site.Robots.AllowAiTraining` | `false` | Whether crawlers that train AI models (GPTBot, ClaudeBot, CCBot) may crawl the site. |
+| `Site.Robots.AllowAiSearch` | `true` | Whether crawlers that power AI search answers (OAI-SearchBot, PerplexityBot, Claude-SearchBot) may crawl the site, and whether Google may ground answers in it (Google-Extended). |
 | `Site.Branding.AppName` | Empty | The site's display name. Empty uses the application's default. |
 | `Site.Branding.LogoUrl` | Empty | The logo shown on a light background. |
 | `Site.Branding.LogoReverseUrl` | Empty | The logo shown on a dark background. |

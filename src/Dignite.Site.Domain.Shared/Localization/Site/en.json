@@ -112,10 +112,10 @@
     "Description:Site.Robots.AllowIndexing": "Whether search engines are allowed to index this site.",
 
     "DisplayName:Site.Robots.AllowAiTraining": "Allow AI training crawlers",
-    "Description:Site.Robots.AllowAiTraining": "Allow crawlers that train AI models (GPTBot, Google-Extended, ClaudeBot, CCBot).",
+    "Description:Site.Robots.AllowAiTraining": "Allow crawlers that train AI models (GPTBot, ClaudeBot, CCBot).",
 
     "DisplayName:Site.Robots.AllowAiSearch": "Allow AI search crawlers",
-    "Description:Site.Robots.AllowAiSearch": "Allow crawlers that power AI search/RAG answers (OAI-SearchBot, PerplexityBot, Claude-SearchBot).",
+    "Description:Site.Robots.AllowAiSearch": "Allow crawlers that power AI search/RAG answers (OAI-SearchBot, PerplexityBot, Claude-SearchBot, Google-Extended).",
 
     "DisplayName:Site.Branding.AppName": "Site name",
     "Description:Site.Branding.AppName": "The site's display name. Empty uses the platform default.",

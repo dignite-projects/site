@@ -112,10 +112,10 @@
     "Description:Site.Robots.AllowIndexing": "是否允许搜索引擎索引本站点。",
 
     "DisplayName:Site.Robots.AllowAiTraining": "允许 AI 训练爬虫",
-    "Description:Site.Robots.AllowAiTraining": "允许用于训练 AI 模型的爬虫（GPTBot、Google-Extended、ClaudeBot、CCBot）。",
+    "Description:Site.Robots.AllowAiTraining": "允许用于训练 AI 模型的爬虫（GPTBot、ClaudeBot、CCBot）。",
 
     "DisplayName:Site.Robots.AllowAiSearch": "允许 AI 搜索爬虫",
-    "Description:Site.Robots.AllowAiSearch": "允许为 AI 搜索 / RAG 回答提供支持的爬虫（OAI-SearchBot、PerplexityBot、Claude-SearchBot）。",
+    "Description:Site.Robots.AllowAiSearch": "允许为 AI 搜索 / RAG 回答提供支持的爬虫（OAI-SearchBot、PerplexityBot、Claude-SearchBot、Google-Extended）。",
 
     "DisplayName:Site.Branding.AppName": "站点名称",
     "Description:Site.Branding.AppName": "站点的显示名称。留空则使用平台默认值。",

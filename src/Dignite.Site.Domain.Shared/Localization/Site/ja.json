@@ -112,10 +112,10 @@
     "Description:Site.Robots.AllowIndexing": "検索エンジンがこのサイトをインデックスすることを許可するかどうか。",
 
     "DisplayName:Site.Robots.AllowAiTraining": "AI 学習用クローラーを許可",
-    "Description:Site.Robots.AllowAiTraining": "AI モデルを学習させるクローラー（GPTBot、Google-Extended、ClaudeBot、CCBot）を許可します。",
+    "Description:Site.Robots.AllowAiTraining": "AI モデルを学習させるクローラー（GPTBot、ClaudeBot、CCBot）を許可します。",
 
     "DisplayName:Site.Robots.AllowAiSearch": "AI 検索クローラーを許可",
-    "Description:Site.Robots.AllowAiSearch": "AI 検索／RAG の回答を支えるクローラー（OAI-SearchBot、PerplexityBot、Claude-SearchBot）を許可します。",
+    "Description:Site.Robots.AllowAiSearch": "AI 検索／RAG の回答を支えるクローラー（OAI-SearchBot、PerplexityBot、Claude-SearchBot、Google-Extended）を許可します。",
 
     "DisplayName:Site.Branding.AppName": "サイト名",
     "Description:Site.Branding.AppName": "サイトの表示名。空の場合はプラットフォームの既定値を使用します。",
