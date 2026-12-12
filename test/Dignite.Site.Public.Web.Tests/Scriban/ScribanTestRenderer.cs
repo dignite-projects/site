@@ -24,7 +24,11 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.Routing;
 using Microsoft.AspNetCore.Routing;
+using System.Security.Claims;
 using Volo.Abp.Application.Dtos;
+using Volo.Abp.MultiTenancy;
+using Volo.Abp.Security.Claims;
+using Volo.Abp.Users;
 
 namespace Dignite.Site.Public.Scriban;
 
@@ -40,7 +44,7 @@ public class ScribanTestRenderer
         Options = Microsoft.Extensions.Options.Options.Create(options ?? new SiteScribanOptions());
 
         var switcher = new SiteLanguageSwitcher(Host.LanguageContext, new HttpContextAccessor { HttpContext = Host.HttpContext });
-        ModelBuilder = new ScribanRenderModelBuilder(Host.LanguageContext, switcher);
+        ModelBuilder = new ScribanRenderModelBuilder(Host.LanguageContext, switcher, new CurrentUser(PrincipalAccessor), CurrentTenant);
 
         Renderer = new ScopeRecordingRenderer(
             Options,
@@ -78,6 +82,12 @@ public class ScribanTestRenderer
     public FakePartialRenderer PartialRenderer { get; } = new();
 
     public FakeFieldPublicAppService FieldService { get; } = new();
+
+    /// <summary>Who is signed in: nobody until a test sets <see cref="FakePrincipalAccessor.Principal"/>.</summary>
+    public FakePrincipalAccessor PrincipalAccessor { get; } = new();
+
+    /// <summary>The tenant the site renders for: the host until a test changes it.</summary>
+    public ICurrentTenant CurrentTenant { get; } = new CurrentTenant(AsyncLocalCurrentTenantAccessor.Instance);
 
     public ActionContext ActionContext => new(Host.HttpContext, new RouteData(), new ActionDescriptor());
 
@@ -386,4 +396,12 @@ public class FakeFieldPublicAppService : IFieldPublicAppService
         Calls.Add(requested);
         return Task.FromResult(new ListResultDto<FieldDto>(requested.Where(Fields.ContainsKey).Select(id => Fields[id]).ToList()));
     }
+}
+
+/// <summary>An <see cref="ICurrentPrincipalAccessor"/> whose principal a test sets.</summary>
+public class FakePrincipalAccessor : CurrentPrincipalAccessorBase
+{
+    public ClaimsPrincipal Principal { get; set; } = new(new ClaimsIdentity());
+
+    protected override ClaimsPrincipal GetClaimsPrincipal() => Principal;
 }

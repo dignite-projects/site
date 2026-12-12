@@ -16,6 +16,8 @@ using Dignite.Site.Public.Routing;
 using global::Scriban.Runtime;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.DependencyInjection;
+using Volo.Abp.MultiTenancy;
+using Volo.Abp.Users;
 
 namespace Dignite.Site.Public.Scriban;
 
@@ -64,6 +66,8 @@ namespace Dignite.Site.Public.Scriban;
 /// <c>base_meta_title</c>, <c>meta_description</c>, <c>canonical_url</c>, <c>robots_content</c>,
 /// <c>og_image_url</c>, <c>og_type</c>, <c>twitter_card_type</c>, <c>hreflang_alternates</c> (each
 /// <c>culture_name</c>, <c>url</c>, <c>path</c>), <c>x_default_url</c>.</description></item>
+/// <item><term><c>current_user</c></term><description>The signed-in visitor, or null: <c>id</c>, <c>user_name</c>,
+/// <c>name</c>, <c>surname</c>, <c>email</c>, <c>email_verified</c> - see <see cref="BuildCurrentUser"/>.</description></item>
 /// </list>
 /// Every time - <c>publish_time</c>, <c>creation_time</c>, <c>last_modification_time</c>,
 /// <c>deletion_time</c>, <c>published_after</c>, <c>published_before</c> - is a real date, for <c>date.*</c>
@@ -95,8 +99,31 @@ public class ScribanRenderModelBuilder : ITransientDependency
 
     protected SiteLanguageContext LanguageContext { get; }
     protected SiteLanguageSwitcher LanguageSwitcher { get; }
+    /// <summary>Null when the builder was made with the constructor without it: <c>current_user</c> is then empty.</summary>
+    protected ICurrentUser? CurrentUser { get; }
+    /// <summary>Null when the builder was made with the constructor without it: <c>current_user</c> is then empty.</summary>
+    protected ICurrentTenant? CurrentTenant { get; }
 
-    public ScribanRenderModelBuilder(SiteLanguageContext languageContext, SiteLanguageSwitcher languageSwitcher)
+    public ScribanRenderModelBuilder(
+        SiteLanguageContext languageContext,
+        SiteLanguageSwitcher languageSwitcher,
+        ICurrentUser currentUser,
+        ICurrentTenant currentTenant)
+    {
+        LanguageContext = languageContext;
+        LanguageSwitcher = languageSwitcher;
+        CurrentUser = currentUser;
+        CurrentTenant = currentTenant;
+    }
+
+    /// <summary>
+    /// The constructor before <c>current_user</c>, kept so that a class derived from this one still builds. A builder
+    /// made with it gives every template an empty <c>current_user</c>; dependency injection uses the other one.
+    /// </summary>
+    [Obsolete("Pass ICurrentUser and ICurrentTenant, or current_user is always empty.")]
+    public ScribanRenderModelBuilder(
+        SiteLanguageContext languageContext,
+        SiteLanguageSwitcher languageSwitcher)
     {
         LanguageContext = languageContext;
         LanguageSwitcher = languageSwitcher;
@@ -139,8 +166,39 @@ public class ScribanRenderModelBuilder : ITransientDependency
             breadcrumb.Add(FromDto(item));
         }
         globals.SetValue("breadcrumb", breadcrumb, false);
+        globals.SetValue("current_user", BuildCurrentUser(), false);
 
         return globals;
+    }
+
+    /// <summary>
+    /// The signed-in visitor as a template sees it (<c>current_user</c>), or null when nobody is signed in - a
+    /// template tells the two apart with <c>{{ if current_user }}</c>, as a Shopify theme does with <c>customer</c>,
+    /// a Ghost theme with <c>@member</c> and a Craft template with <c>currentUser</c>. Who the person is and nothing
+    /// of what they may do: <c>id</c>, <c>user_name</c>, <c>name</c>, <c>surname</c>, <c>email</c> and
+    /// <c>email_verified</c>, from the visitor's claims (<see cref="ICurrentUser"/>).
+    /// <para>
+    /// Null too for a user of another tenant than the site's. A tenant's templates are the tenant's own - written by
+    /// it, or by an AI client it connected - and a template can send what it writes anywhere, an image address
+    /// included, so it is shown only the site's own users, as a shop's theme sees only that shop's customers. A
+    /// host's site sees the host's users.
+    /// </para>
+    /// </summary>
+    protected virtual ScriptObject? BuildCurrentUser()
+    {
+        if (CurrentUser == null || CurrentTenant == null || !CurrentUser.IsAuthenticated || CurrentUser.Id == null || CurrentUser.TenantId != CurrentTenant.Id)
+        {
+            return null;
+        }
+
+        var result = new ScriptObject();
+        result.SetValue("id", CurrentUser.Id.Value.ToString(), false);
+        result.SetValue("user_name", CurrentUser.UserName, false);
+        result.SetValue("name", CurrentUser.Name, false);
+        result.SetValue("surname", CurrentUser.SurName, false);
+        result.SetValue("email", CurrentUser.Email, false);
+        result.SetValue("email_verified", CurrentUser.EmailVerified, false);
+        return result;
     }
 
     /// <summary>

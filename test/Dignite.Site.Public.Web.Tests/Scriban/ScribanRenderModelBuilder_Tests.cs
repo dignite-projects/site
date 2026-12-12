@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Dignite.Site.Public.Localization;
+using Microsoft.AspNetCore.Http;
 using Dignite.Abp.FlexFields.Select;
 using Dignite.Site.ContentTypes;
 using Dignite.Site.Fields;
@@ -259,6 +261,104 @@ public class ScribanRenderModelBuilder_Tests
         var result = new ScribanTestRenderer().ModelBuilder.BuildPageWithContentTypes(page);
 
         ((ScriptArray)result["content_types"]!).Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Current_User_Should_Be_Null_When_Nobody_Is_Signed_In()
+    {
+        var globals = await BuildAsync(ScribanTestRenderer.PageViewModel());
+
+        globals.ContainsKey("current_user").ShouldBeTrue();
+        globals["current_user"].ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Current_User_Should_Be_The_Signed_In_User_Of_The_Sites_Tenant()
+    {
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var renderer = new ScribanTestRenderer();
+        renderer.PrincipalAccessor.Principal = Principal(userId, tenantId);
+
+        using (renderer.CurrentTenant.Change(tenantId))
+        {
+            var user = Get<ScriptObject>(await renderer.ModelBuilder.BuildGlobalsAsync(ScribanTestRenderer.PageViewModel()), "current_user");
+
+            user["id"].ShouldBe(userId.ToString());
+            user["user_name"].ShouldBe("hanako");
+            user["name"].ShouldBe("Hanako");
+            user["surname"].ShouldBe("Yamada");
+            user["email"].ShouldBe("hanako@example.test");
+            user["email_verified"].ShouldBe(true);
+        }
+    }
+
+    [Fact]
+    public async Task Current_User_Should_Be_Null_With_The_Constructor_Without_The_Current_User()
+    {
+        var tenantId = Guid.NewGuid();
+        var renderer = new ScribanTestRenderer();
+        renderer.PrincipalAccessor.Principal = Principal(Guid.NewGuid(), tenantId);
+        var switcher = new SiteLanguageSwitcher(renderer.Host.LanguageContext, new HttpContextAccessor { HttpContext = renderer.Host.HttpContext });
+#pragma warning disable CS0618 // The obsolete constructor is the subject of this test.
+        var builder = new ScribanRenderModelBuilder(renderer.Host.LanguageContext, switcher);
+#pragma warning restore CS0618
+
+        using (renderer.CurrentTenant.Change(tenantId))
+        {
+            var globals = await builder.BuildGlobalsAsync(ScribanTestRenderer.PageViewModel());
+
+            globals.ContainsKey("current_user").ShouldBeTrue();
+            globals["current_user"].ShouldBeNull();
+        }
+    }
+
+    [Fact]
+    public async Task Current_User_Should_Be_Null_For_A_User_Of_Another_Tenant()
+    {
+        var renderer = new ScribanTestRenderer();
+        renderer.PrincipalAccessor.Principal = Principal(Guid.NewGuid(), Guid.NewGuid());
+
+        // The host's site, and another tenant's.
+        (await renderer.ModelBuilder.BuildGlobalsAsync(ScribanTestRenderer.PageViewModel()))["current_user"].ShouldBeNull();
+        using (renderer.CurrentTenant.Change(Guid.NewGuid()))
+        {
+            (await renderer.ModelBuilder.BuildGlobalsAsync(ScribanTestRenderer.PageViewModel()))["current_user"].ShouldBeNull();
+        }
+    }
+
+    [Fact]
+    public async Task A_Template_Should_Tell_A_Signed_In_Visitor_From_Anyone_Else()
+    {
+        const string template = "{{ if current_user }}{{ current_user.name ?? current_user.user_name }}{{ else }}sign in{{ end }}{{ site_head }}";
+        var renderer = new ScribanTestRenderer();
+
+        (await renderer.RenderAsync(template)).ShouldStartWith("sign in");
+
+        renderer.PrincipalAccessor.Principal = Principal(Guid.NewGuid(), null, name: null);
+        (await renderer.RenderAsync(template)).ShouldStartWith("hanako");
+    }
+
+    private static System.Security.Claims.ClaimsPrincipal Principal(Guid userId, Guid? tenantId, string? name = "Hanako")
+    {
+        var claims = new List<System.Security.Claims.Claim>
+        {
+            new(Volo.Abp.Security.Claims.AbpClaimTypes.UserId, userId.ToString()),
+            new(Volo.Abp.Security.Claims.AbpClaimTypes.UserName, "hanako"),
+            new(Volo.Abp.Security.Claims.AbpClaimTypes.SurName, "Yamada"),
+            new(Volo.Abp.Security.Claims.AbpClaimTypes.Email, "hanako@example.test"),
+            new(Volo.Abp.Security.Claims.AbpClaimTypes.EmailVerified, "true")
+        };
+        if (name != null)
+        {
+            claims.Add(new(Volo.Abp.Security.Claims.AbpClaimTypes.Name, name));
+        }
+        if (tenantId != null)
+        {
+            claims.Add(new(Volo.Abp.Security.Claims.AbpClaimTypes.TenantId, tenantId.Value.ToString()));
+        }
+
+        return new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(claims, "Test"));
     }
 
     private static Task<ScriptObject> BuildAsync(Routing.SiteRenderViewModel viewModel)

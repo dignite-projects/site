@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A Scriban template knows who is signed in.** The `current_user` variable is the signed-in visitor - `id`,
+  `user_name`, `name`, `surname`, `email`, `email_verified` - or empty for everyone else, so a theme's header can show
+  the account to a signed-in user and a sign-in link to a visitor, as a Shopify theme does with `customer`. It is
+  empty for a user of another tenant than the site's: a tenant's templates see only its own users. See
+  [The Signed-In Visitor](docs/en/rendering/scriban-templates.md#the-signed-in-visitor).
+
+### Changed
+
+- `ScribanRenderModelBuilder` has a constructor that also takes `ICurrentUser` and `ICurrentTenant`, the one dependency
+  injection uses. The constructor without them is obsolete: a class derived from the builder that still calls it
+  builds, but gives every template an empty `current_user` until it passes them on.
+
 ## [3.0.1] - 2026-12-07
 
 ### Fixed

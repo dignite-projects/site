@@ -358,7 +358,27 @@ A template is given data, and only data: the page and the content being rendered
 | `query` | The query string of the request: each parameter's first value, by its name in lower case, such as `query.service` on `/start?service=design`; empty for a parameter the request does not have. It is the visitor's text: it is encoded when written, like any value, and is best compared with the values the template expects before it chooses anything. A [preview](#previewing) has the query string of the previewed path. |
 | `head` | The head metadata of the request, or empty: `meta_title`, `base_meta_title`, `meta_description`, `canonical_url`, `robots_content`, `og_image_url`, `is_default_og_image`, `og_image_width`, `og_image_height`, `og_type`, `twitter_card_type`, `site_name`, `locale`, `locale_alternates`, `base_url`, `hreflang_alternates` (each with `culture_name`, `url` and `path`), `x_default_url` and `breadcrumb`. |
 | `breadcrumb` | The way from the home page to the request: each step has `name`, `path`, `url`, `page_name`, `slug` and `is_current`. See [The Head](#the-head). |
+| `current_user` | The signed-in visitor, or empty when nobody is signed in: `id`, `user_name`, `name`, `surname`, `email` and `email_verified`. See [The Signed-In Visitor](#the-signed-in-visitor). |
 | `body` | In a layout only: the rendered page template. |
+
+### The Signed-In Visitor
+
+`current_user` is the person signed in to the site, or empty for everyone else, so a header can offer a sign-in link to a visitor and the account to a signed-in user:
+
+```scriban
+{{ if current_user }}
+  <span>{{ current_user.name ?? current_user.user_name }}</span>
+  <a href="/Account/Logout">{{ t "Account:SignOut" }}</a>
+{{ else }}
+  <a href="/Account/Login">{{ t "Account:SignIn" }}</a>
+{{ end }}
+```
+
+It has who the person is and nothing of what they may do: `id`, `user_name`, `name` and `surname` (either may be empty), `email` and `email_verified`. The addresses to sign in and out are the application's own; in an ABP application they are `/Account/Login` and `/Account/Logout`.
+
+A site sees only its own users. `current_user` is empty for a user of another tenant than the site's, as a shop's theme sees only that shop's customers: a template is the tenant's own, written by it or by an AI client it connected, and what it writes can go anywhere, an image address included. In a [preview](#previewing) it is whoever previews.
+
+A page that shows `current_user` is different for each visitor. Site does not cache pages, but a cache in front of the site must not keep such a page for everyone: leave the site's HTML out of a CDN's cache, or keep signed-in requests out of it.
 
 ### Output Encoding
 
