@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-12
+
 ### Added
 
 - **A Scriban template knows who is signed in.** The `current_user` variable is the signed-in visitor - `id`,
@@ -2490,7 +2492,8 @@ downstream services can consume them via `PackageReference` instead of a cross-r
 - NuGet packaging infrastructure: versioned `common.props`, a release GitHub Actions workflow, and
   this changelog.
 
-[Unreleased]: https://github.com/dignite-projects/site/compare/v3.0.1...HEAD
+[Unreleased]: https://github.com/dignite-projects/site/compare/v3.1.0...HEAD
+[3.1.0]: https://github.com/dignite-projects/site/compare/v3.0.1...v3.1.0
 [3.0.1]: https://github.com/dignite-projects/site/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/dignite-projects/site/compare/v2.3.0...v3.0.0
 [2.3.0]: https://github.com/dignite-projects/site/compare/v2.2.0...v2.3.0
