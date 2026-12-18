@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-12-18
+
 ### Fixed
 
 - **A page answers its own address only, not every path beneath it.** A page whose route has no placeholder, such as
@@ -2504,7 +2506,8 @@ downstream services can consume them via `PackageReference` instead of a cross-r
 - NuGet packaging infrastructure: versioned `common.props`, a release GitHub Actions workflow, and
   this changelog.
 
-[Unreleased]: https://github.com/dignite-projects/site/compare/v3.1.0...HEAD
+[Unreleased]: https://github.com/dignite-projects/site/compare/v3.1.1...HEAD
+[3.1.1]: https://github.com/dignite-projects/site/compare/v3.1.0...v3.1.1
 [3.1.0]: https://github.com/dignite-projects/site/compare/v3.0.1...v3.1.0
 [3.0.1]: https://github.com/dignite-projects/site/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/dignite-projects/site/compare/v2.3.0...v3.0.0
