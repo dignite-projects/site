@@ -229,6 +229,49 @@ public class SiteRouteResolver_Tests : SiteEntityFrameworkCoreTestBase
         match.IsMatch.ShouldBeFalse();
     }
 
+    /// <summary>
+    /// A page whose route has no placeholder answers its own address only. A path with segments beyond it
+    /// is not the page: serving it would make every "/about/anything" a 200 duplicate of "/about", and keep
+    /// the redirect table, which is consulted only on a miss, from ever seeing such a path.
+    /// </summary>
+    [Theory]
+    [InlineData("/about/xyz")]
+    [InlineData("/about/a/b")]
+    public async Task Should_Not_Resolve_A_Literal_Page_With_Extra_Segments(string path)
+    {
+        var match = await WithUnitOfWorkAsync(() =>
+            _resolver.ResolveAsync(path, SiteTestData.EnglishCulture));
+
+        match.IsMatch.ShouldBeFalse();
+        match.Page.ShouldBeNull();
+    }
+
+    /// <summary>
+    /// Restricting the page-itself fallback to a page's own address does not touch a slug-bearing page:
+    /// its content still resolves under the page's address, and the page itself at that address.
+    /// </summary>
+    [Fact]
+    public async Task Should_Still_Resolve_A_Slug_Pages_Content_And_Its_Own_Address()
+    {
+        var detail = await WithUnitOfWorkAsync(() =>
+            _resolver.ResolveAsync("/blog/my-trip", SiteTestData.EnglishCulture));
+
+        detail.Kind.ShouldBe(RouteMatchKind.Content);
+        detail.Page!.Id.ShouldBe(SiteTestData.BlogPageId);
+        detail.Content!.Slug.ShouldBe("my-trip");
+
+        var list = await WithUnitOfWorkAsync(() =>
+            _resolver.ResolveAsync("/blog", SiteTestData.EnglishCulture));
+
+        list.IsMatch.ShouldBeTrue();
+        list.Page!.Id.ShouldBe(SiteTestData.BlogPageId);
+
+        var beyondDetail = await WithUnitOfWorkAsync(() =>
+            _resolver.ResolveAsync("/blog/my-trip/extra", SiteTestData.EnglishCulture));
+
+        beyondDetail.IsMatch.ShouldBeFalse();
+    }
+
     [Fact]
     public async Task Should_Not_Match_Unknown_Path()
     {
@@ -274,19 +317,17 @@ public class SiteRouteResolver_Tests : SiteEntityFrameworkCoreTestBase
     }
 
     /// <summary>
-    /// An intermediate literal segment ("/shop/electronics") is not automatically the deep templated
-    /// page's own territory just because that page's derived address happens to land there too - but
-    /// since the fix for the scenario that overturned the first version of this design, it only wins when
-    /// nothing at this length structurally accounts for the rest of the path. Here the deep page's own
-    /// TryMatchSlug does fill every placeholder including slug, shaped exactly like its own detail URL -
-    /// but no content was ever published under it, so that structural attempt is itself a miss, and the
-    /// literal page is what is left once both candidates at this length have had their turn (总体设计 §3.4,
-    /// SiteRouteResolver.ResolveCoreAsync's two-pass remarks). A request where real content backs that
-    /// slug instead is Should_Resolve_Content_Under_A_Deeper_Template_Even_When_An_Unrelated_Literal_Page_
-    /// Shares_Its_Own_Address's job, not this one's.
+    /// An intermediate literal page ("/shop/electronics") does not own the deeper addresses under it just
+    /// because a deeper template's own address lands there too. Here the deep page's TryMatchSlug fills
+    /// every placeholder including slug, shaped exactly like its own detail URL, but no content was ever
+    /// published under it, so that structural attempt is a definitive miss; the literal page cannot account
+    /// for "2026-08/some-item" either, so it does not get the page-itself fallback and the request misses
+    /// outright (总体设计 §3.4). It used to land on the literal page with a 200. A request where real content
+    /// backs that slug instead is Should_Resolve_Content_Under_A_Deeper_Template_Even_When_An_Unrelated_
+    /// Literal_Page_Shares_Its_Own_Address's job, not this one's.
     /// </summary>
     [Fact]
-    public async Task Should_Let_An_Unrelated_Literal_Page_Win_When_The_Deeper_Templates_Structural_Match_Finds_No_Content()
+    public async Task Should_Not_Let_An_Unrelated_Literal_Page_Claim_A_Deeper_Path_The_Template_Finds_No_Content_For()
     {
         await WithUnitOfWorkAsync(() => _pageManager.CreateAsync(
             "shop-electronics-deep", "Electronics deep",
@@ -297,35 +338,38 @@ public class SiteRouteResolver_Tests : SiteEntityFrameworkCoreTestBase
         var detailShapedMatch = await WithUnitOfWorkAsync(() =>
             _resolver.ResolveAsync("/shop/electronics/2026-08/some-item", SiteTestData.EnglishCulture));
 
-        detailShapedMatch.Kind.ShouldBe(RouteMatchKind.Page);
-        detailShapedMatch.Page!.Id.ShouldBe(literal.Id);
+        detailShapedMatch.IsMatch.ShouldBeFalse();
+
+        var bareMatch = await WithUnitOfWorkAsync(() =>
+            _resolver.ResolveAsync("/shop/electronics", SiteTestData.EnglishCulture));
+
+        bareMatch.Kind.ShouldBe(RouteMatchKind.Page);
+        bareMatch.Page!.Id.ShouldBe(literal.Id);
     }
 
     /// <summary>
-    /// Superseded by Should_Prefer_An_Unrelated_Literal_Page_Over_The_Deeper_Templates_Partial_Match_When_
-    /// Both_Share_An_Address below: a deep template's truncated (short-of-slug) reading of an address is no
-    /// longer offered at all once a second page shares that same address - literal or not, and regardless
-    /// of whether that second page can itself answer the request (总体设计 §3.4). A truncated reading is
-    /// only ever tried when the deep template is the address's sole candidate - see
-    /// Should_Resolve_A_Dated_Path_Without_A_Slug_As_A_Partial_Match(_With_A_Real_Month) above for that case,
-    /// and Should_Prefer_A_Dedicated_Non_Slug_Template_Over_The_Deeper_Templates_Truncated_Match below for
-    /// the sibling that is meant to win instead when one exists.
+    /// A deep template's truncated (short-of-slug) reading of an address is not offered once a second page
+    /// shares that same address - literal or not, and regardless of whether that second page can itself
+    /// answer the request (总体设计 §3.4). The literal page cannot account for "2026-08" either, so neither
+    /// candidate answers and the request misses. A truncated reading is only ever tried when the deep
+    /// template is the address's sole candidate - see Should_Resolve_A_Dated_Path_Without_A_Slug_As_A_
+    /// Partial_Match(_With_A_Real_Month) above for that case, and Should_Prefer_A_Dedicated_Non_Slug_
+    /// Template_Over_The_Deeper_Templates_Truncated_Match below for the sibling that is meant to win
+    /// instead when one exists.
     /// </summary>
     [Fact]
-    public async Task Should_Prefer_An_Unrelated_Literal_Page_Over_The_Deeper_Templates_Partial_Match_When_Both_Share_An_Address()
+    public async Task Should_Not_Resolve_A_Truncated_Path_When_An_Unrelated_Literal_Page_Shares_The_Templates_Address()
     {
         await WithUnitOfWorkAsync(() => _pageManager.CreateAsync(
             "shop-furniture-deep", "Furniture deep",
             "/shop/furniture/{publishTime:yyyy-MM}/{slug}"));
-        var literal = await WithUnitOfWorkAsync(() =>
+        await WithUnitOfWorkAsync(() =>
             _pageManager.CreateAsync("shop-furniture-index", "Furniture index", "/shop/furniture"));
 
         var match = await WithUnitOfWorkAsync(() =>
             _resolver.ResolveAsync("/shop/furniture/2026-08", SiteTestData.EnglishCulture));
 
-        match.Kind.ShouldBe(RouteMatchKind.Page);
-        match.Page!.Id.ShouldBe(literal.Id);
-        match.FilterValues.ShouldBeEmpty();
+        match.IsMatch.ShouldBeFalse();
     }
 
     /// <summary>

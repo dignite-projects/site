@@ -92,7 +92,7 @@ A request path is resolved in these steps:
 2. The path is cut back one segment at a time, from the whole path down to `/`. At each length, the pages whose own address equals that prefix are the candidates.
 3. A candidate whose placeholders can read the **whole** path wins first. With a slug, that is a content beneath the page.
 4. When a single candidate is at that length, it can also read the path with its last placeholders left out: `/blog/2026-08` against `/blog/{publishTime:yyyy-MM}/{slug}` is the page itself, filtered by those values. With two or more candidates, this step is skipped, so a page made specifically for an address always wins over a deeper route that only guesses at it.
-5. Otherwise a page whose route has no placeholders is matched at its own address, which resolves to its empty-slug content, if it has one, or to the page itself.
+5. Otherwise, when the path is exactly a page's own address, that page is matched, which resolves to its empty-slug content, if it has one, or to the page itself. A path with segments beyond a page's own address that no placeholder accounts for matches nothing: `/about/xyz` is not `/about`.
 6. The first length at which a page is found decides the request; shorter prefixes are not tried. A page at `/` takes part in step 3 only, so an unknown path never lands on the home page.
 
 A request resolves to one of three results:

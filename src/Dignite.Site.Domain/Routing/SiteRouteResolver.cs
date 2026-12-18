@@ -75,21 +75,24 @@ public class SiteRouteResolver : DomainService
     /// an address another, more specific page might already own (总体设计 §3.4).
     /// </para>
     /// <para>
-    /// Tier 2 - <see cref="ResolvePageItselfAsync"/>'s unconditional "this page, as itself" fallback - only
-    /// ever runs for a candidate whose <see cref="ResolveAgainstPageAsync"/> call came back
+    /// Tier 2 - <see cref="ResolvePageItselfAsync"/>'s "this page, as itself" fallback, which never reports
+    /// a miss - only ever runs for a candidate whose <see cref="ResolveAgainstPageAsync"/> call came back
     /// <see langword="null"/>: no structural opinion in tier 1, and either not eligible for tier 3 (another
     /// candidate shares this address) or tier 3 found nothing to explain the remainder with either. A page
     /// whose own address happens to sit in the middle of some other page's deeper template - <c>/blog/abc</c>
-    /// claimed by its own page, ahead of the derived address <c>/blog/abc/{publishTime:yyyy-MM}/{slug}</c>
-    /// would otherwise land on - wins here once the deeper template has nothing left to offer, exactly like
-    /// it always could; what changed is that an unrelated template guessing at this address via truncation
-    /// is off the table first. A template candidate that reaches here with request segments beyond its own
-    /// bare address still unaccounted for is deliberately <i>not</i> eligible either, even though its own
-    /// <see cref="ResolveAgainstPageAsync"/> call came back <see langword="null"/> the same way a genuinely
-    /// bare route's does - "page itself" would silently discard whatever those segments were, exactly the
-    /// confusion this whole design exists to prevent. A literal route with no placeholder at all is the
-    /// only kind that keeps the unconditional eligibility this fallback has always had, because it never
-    /// had any other mechanism to explain extra segments with in the first place.
+    /// claimed by its own page, also the derived address of <c>/blog/abc/{publishTime:yyyy-MM}/{slug}</c> -
+    /// wins a request for <c>/blog/abc</c> itself here, ahead of the template, in the literal-before-template
+    /// order. It does not win <c>/blog/abc/2026-08/no-such-post</c>: the template's miss is final, and the
+    /// literal page cannot account for the extra segments. Only a request that is exactly a candidate's own
+    /// address (<c>normalizedPath == page.GetPath()</c>) reaches here at all: a candidate - template or literal -
+    /// with request segments beyond its own address still unaccounted for gets a non-null
+    /// <see cref="RouteMatch.None"/> from <see cref="ResolveAgainstPageAsync"/> instead. "Page itself"
+    /// would silently discard whatever those segments were and serve the page under an address that is not
+    /// its own - <c>/about/anything</c> rendering <c>/about</c> with a 200 is an unbounded URL space of
+    /// soft duplicates, and it also keeps the redirect table (consulted only on a miss) from ever seeing
+    /// such a path. A literal route used to keep this fallback unconditionally, on the grounds that it had
+    /// no other mechanism to explain extra segments with; having no way to explain them is exactly why it
+    /// must not claim them.
     /// <para>
     /// Two templates can both reach here with nothing unaccounted for at all - a bare request against an
     /// address they both derive, e.g. <c>/news/{publishTime:yyyy-MM}</c> and
@@ -181,8 +184,8 @@ public class SiteRouteResolver : DomainService
             var isRootOfDeeperRequest = length == 0 && isDeeperThanRoot;
             var isOnlyCandidateAtThisLength = candidates.Count == 1 && !isRootOfDeeperRequest;
 
-            // A candidate with nothing structural to say about the remainder - neither tier 1 nor tier 3
-            // applied at all, signalled by null - is the only kind still eligible for the page-itself
+            // A candidate with nothing structural to say and no remainder at all - the request is exactly
+            // its own address, signalled by null - is the only kind still eligible for the page-itself
             // fallback below. One that did structurally apply, even to a definitive miss (a slug naming no
             // visible content), has already given its final answer for this request and must not get a
             // second, different one from that fallback - see ResolveAgainstPageAsync's remarks for why a
@@ -265,14 +268,10 @@ public class SiteRouteResolver : DomainService
     /// <see cref="RouteMatch.IsMatch"/> <c>false</c>, and <see cref="ResolveCoreAsync"/> moves on to the
     /// next candidate at the same length before giving up on it - <c>page.Route</c> matching the shape of
     /// the request is not proof that <c>page</c> is the one that actually owns it when another page's
-    /// route could have matched just as well. That now includes a template whose own placeholders leave
+    /// route could have matched just as well. That includes any route - template or literal - that leaves
     /// part of the request unaccounted for: tier 2's "page itself" would silently discard whatever those
-    /// leftover segments were, so a route that <see cref="PageRoute.IsTemplate"/> reports true for is only
-    /// left eligible for it when the request is exactly its own bare address with nothing left over
-    /// (<c>normalizedPath == page.GetPath()</c>) - the same condition <see cref="ResolvePageItselfAsync"/>
-    /// has always implicitly answered for a route with no placeholder at all, which is the only kind still
-    /// unconditionally eligible here, because it never had any mechanism to explain extra segments with in
-    /// the first place.
+    /// leftover segments were, so a page is only left eligible for it (<see langword="null"/>) when the
+    /// request is exactly its own address with nothing left over (<c>normalizedPath == page.GetPath()</c>).
     /// </para>
     /// </summary>
     protected virtual async Task<RouteMatch?> ResolveAgainstPageAsync(
@@ -304,19 +303,17 @@ public class SiteRouteResolver : DomainService
             return RouteMatch.ForPage(page, filterValues, isTruncated: true);
         }
 
-        return PageRoute.IsTemplate(page.Route) && normalizedPath != page.GetPath()
+        return normalizedPath != page.GetPath()
             ? RouteMatch.None
             : null;
     }
 
     /// <summary>
-    /// A page's own route resolves to the page - unless the page carries a single content with an empty
-    /// slug, in which case that content is what the URL means. Also tier 2's last-resort answer for a
-    /// request that matched some page's own address but whose remainder trails off into a shape this
-    /// page's route cannot use at all - tried only for a candidate whose <see cref="ResolveAgainstPageAsync"/>
-    /// call came back <see langword="null"/> (总体设计 §3.4, and see that method's own remarks for exactly
-    /// which candidates that is now that a template with leftover segments is deliberately excluded from
-    /// it too): a candidate that came back non-null - even <see cref="RouteMatch.None"/> - already gave its
+    /// A page's own address resolves to the page - unless the page carries a single content with an empty
+    /// slug, in which case that content is what the URL means. This is tier 2, tried only for a candidate
+    /// whose <see cref="ResolveAgainstPageAsync"/> call came back <see langword="null"/>, which only ever
+    /// happens when the request is exactly that page's own address (总体设计 §3.4, and see that method's own
+    /// remarks): a candidate that came back non-null - even <see cref="RouteMatch.None"/> - already gave its
     /// final answer for this request, structurally or via a tier-3 attempt that was either suppressed or
     /// itself came up empty, so it is excluded from this fallback rather than getting a second, different
     /// one here. A literal page sharing a longer template's own address therefore shadows it only when the

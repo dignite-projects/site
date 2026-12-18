@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A page answers its own address only, not every path beneath it.** A page whose route has no placeholder, such as
+  `/about`, also answered any longer path with segments it cannot account for: `/about/xyz` and `/about/a/b` rendered
+  `/about` with a 200, its canonical pointing back to `/about`. That made an unbounded space of duplicate URLs for
+  search engines to crawl, and an old address beneath a page, such as one left over from a removed subpage, could not be
+  redirected, since the redirect table is consulted only when nothing matches. Such a path now matches nothing, so a
+  redirect rule applies to it and it otherwise gets a 404. The same goes for a literal page sharing its address with a
+  deeper template: `/shop/electronics/2026-08/no-such-item` no longer lands on a `/shop/electronics` page. Routes with
+  placeholders, contents beneath a slug, and the home page are unchanged. See
+  [Resolving a Request](docs/en/pages-and-routing.md#resolving-a-request).
+
 ## [3.1.0] - 2026-12-12
 
 ### Added
