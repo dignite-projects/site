@@ -226,7 +226,7 @@ Site's [MCP tools](mcp/tools.md#files) let an AI client keep files: `site_list_f
 
 ## Migrating the Files of an Earlier Version
 
-Before 3.0, Site kept its own file library, in the tables `SiteFileDescriptors` and `SiteDirectoryDescriptors`. `Dignite.Site.BlobManagement.Migration` moves its files into Blob Management while a host upgrades from 2.x, so that the addresses stored with contents, settings and templates keep working. It needs Blob Management in the host's own process; a host that will run Blob Management as a service of its own installs it in the host for the upgrade and moves it afterwards.
+Before 3.0, Site kept its own file library, in the tables `SiteFileDescriptors` and `SiteDirectoryDescriptors`. `Dignite.Site.BlobManagement.Migration` moves its files into Blob Management while a host upgrades from 2.x, so that the addresses stored with contents, settings and templates keep working. It runs in a process that has Blob Management installed. A host that will run Blob Management as a service of its own can install it in the host for the upgrade and move it afterwards; a host whose Blob Management runs as a service already runs the migration in a console application ([below](#when-blob-management-runs-as-a-service-of-its-own)).
 
 1. Install Blob Management as [above](#installing-blob-management-in-the-host), with the same container names and the same storage provider and settings as before: the stored bytes are then where Blob Management looks for them.
 2. Reference `Dignite.Site.BlobManagement.Migration`, depend on `SiteBlobManagementMigrationModule`, and keep the 2.x tables in the model of the `DbContext` that holds Site's tables. When that `DbContext` replaces `ISiteDbContext`, it replaces `ISiteLegacyFileLibraryDbContext` as well:
@@ -253,6 +253,38 @@ Before 3.0, Site kept its own file library, in the tables `SiteFileDescriptors` 
 4. Remove the package, the module, `ISiteLegacyFileLibraryDbContext` and `ConfigureSiteLegacyFileLibrary()`, and add a database migration: it drops `SiteFileDescriptors` and `SiteDirectoryDescriptors`.
 
 Each live file becomes a Blob Management file with the same id, name, creator and creation time, in the same container and tenant, marked public. It keeps its blob name, so its address keeps working: Site answers the addresses of 2.x, `/api/site-public/files/{container}/{blob}`, with a redirect to the same blob in Blob Management ([Addresses](#addresses)). A file the 2.x library had stored as a copy of another file's bytes gets those bytes under its own name, because Blob Management shares no bytes between files. In a container that sets `AllowDirectories`, each file is filed in its 2.x directory again, by the directories' names; editors' trees of the same names become one. In a container without directories the path stays on the file, in its `Site:DirectoryPath` extra property. A file whose bytes are missing from storage is reported and left out. The migration can run again: it skips the files Blob Management has already.
+
+### When Blob Management Runs as a Service of Its Own
+
+A host that calls a remote Blob Management ([above](#blob-management-as-a-service-of-its-own)) has its client proxies, not Blob Management, so the migration runs in a console application for the length of the upgrade, the way ABP's DbMigrator runs data seeding. The console installs Blob Management's domain and database provider next to the migration, and reaches both databases and the storage:
+
+````csharp
+[DependsOn(
+    typeof(AbpAutofacModule),
+    typeof(AbpEntityFrameworkCoreSqlServerModule),
+    typeof(AbpBlobStoringFileSystemModule),
+    typeof(BlobManagementEntityFrameworkCoreModule),
+    typeof(SiteBlobManagementMigrationModule)
+)]
+public class SiteFileMigrationModule : AbpModule
+{
+}
+````
+
+* **Two connection strings**: `Site`, the database that holds the 2.x tables, and `BlobManagement`, the service's database. The migration reads the 2.x tables with a `DbContext` of its own and writes Blob Management's rows with Blob Management's.
+* **Site's containers, declared as the service declares them**: the same names, the same storage provider and settings, and the same Blob Management declaration, directories included. The migration reads whether a container keeps directories from it, and stores the bytes it copies with the container's provider. Keep the declaration in one source file that the service and the console both compile.
+* **The service's distributed lock provider**, when the service runs meanwhile: Blob Management files a file into a directory under a lock, and ABP's default lock only covers one process.
+* **One call** to `SiteBlobManagementMigrator.MigrateAsync()` with no current tenant migrates the files in the `Site` database, every tenant's included; a tenant with a database of its own is migrated with that tenant as the current one. `SiteBlobManagementMigration:DryRun` works as in step 3.
+
+The host goes through steps 2 and 4 as above, with one difference: it references the package for `ISiteLegacyFileLibraryDbContext` and `ConfigureSiteLegacyFileLibrary()` only, so that its database migration keeps the two 2.x tables, and does not depend on `SiteBlobManagementMigrationModule`, whose data seed contributor would run the migration in the host.
+
+In this order:
+
+1. The service declares Site's containers and grants the host's OAuth client their files.
+2. The console runs a dry run. It reads the 2.x tables as they are, so it can run before the host is upgraded.
+3. The console migrates, and the host is upgraded right after: a 2.x file that used the bytes of a deleted file gets a copy of its own, and those bytes are removed, so the 2.x host cannot read that file any more.
+4. The console runs once more, for the files uploaded on the 2.x host in between.
+5. The host drops the 2.x tables (step 4 of the migration above), and the console goes with the package.
 
 ## See Also
 
